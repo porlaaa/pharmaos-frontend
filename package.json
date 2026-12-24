@@ -1,0 +1,53 @@
+{
+  "name": "pharmaos-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run src",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5",
+    "@fontsource/noto-sans-thai": "^5",
+    "@hookform/resolvers": "^5",
+    "@radix-ui/react-dialog": "^1",
+    "@radix-ui/react-slot": "^1",
+    "@tailwindcss/vite": "^4",
+    "@tanstack/react-query": "^5",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.21.3",
+    "axios": "^1",
+    "class-variance-authority": "^0.7",
+    "clsx": "^2",
+    "decimal.js": "^10",
+    "jsbarcode": "^3.12.3",
+    "lucide-react": "^0.562",
+    "react": "^19",
+    "react-dom": "^19",
+    "react-hook-form": "^7",
+    "react-is": "^19.3.1",
+    "react-router-dom": "^7",
+    "read-excel-file": "^9.3.31",
+    "recharts": "^3",
+    "sonner": "^2",
+    "tailwind-merge": "^3",
+    "tailwindcss": "^4",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^5",
+    "eslint": "^9",
+    "prettier": "^3",
+    "typescript": "~5.9",
+    "typescript-eslint": "^8",
+    "vite": "^7",
+    "vitest": "^4"
+  }
+}
