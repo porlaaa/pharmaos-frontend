@@ -268,7 +268,9 @@ export function Action({ job, close }: { job: Job; close: () => void }) {
         importing && result?.valid ? "products/import" : job.path,
         body,
         job.method,
-        key.current,
+        // Validation and import are different idempotent operations. A shared
+        // key conflicts with the server's method/path/body fingerprint.
+        importing ? key.current + (result?.valid ? "-import" : "-validate") : key.current,
       );
       if (importing && !result?.valid) {
         show(response);

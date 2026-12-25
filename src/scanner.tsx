@@ -1,3 +1,4 @@
+import { embedded, host, errorToast } from "./api";
 import { useEffect, useRef, useState } from "react";
 import { ScanBarcode } from "lucide-react";
 import { Button, Modal } from "./components/ui";
@@ -17,7 +18,13 @@ export function Scanner({ label = "สแกนบาร์โค้ด", onCode
         disabled={disabled}
         variant="outline"
         type="button"
-        onClick={() => set(true)}
+        onClick={() =>
+          embedded
+            ? void host("scan")
+                .then((code) => code && onCode(code))
+                .catch(errorToast)
+            : set(true)
+        }
       >
         <ScanBarcode />
         {label}

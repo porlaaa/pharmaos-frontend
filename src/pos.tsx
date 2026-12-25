@@ -1,3 +1,4 @@
+import { embedded } from "./api";
 import { Scanner } from "./scanner";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
@@ -33,6 +34,16 @@ import {
 import { Receipt } from "./work";
 import { changeDue } from "./utils";
 export default function Pos() {
+  return embedded ? (
+    <>
+      <h1>คำสั่งขายส่ง</h1>
+      <Sale id={1} active />
+    </>
+  ) : (
+    <RetailWindows />
+  );
+}
+function RetailWindows() {
   const [windows, update] = useState([1]);
   const [current, activate] = useState(1);
   const next = useRef(2);
@@ -107,7 +118,7 @@ function Sale({
     if (active && window.innerWidth > 740) input.current?.focus();
   }, [active]);
 
-  const [bulk, setBulk] = useState(search.has("bulk")),
+  const [bulk, setBulk] = useState(embedded || search.has("bulk")),
     [warehouse, setWh] = useState(info.warehouses[0]?.id || ""),
     [customer, buyer] = useState(""),
     [shift, session] = useState("");
@@ -269,7 +280,14 @@ function Sale({
       key.current.signature = "";
       if (resume) {
         clearResume(null);
-        nav("/pos", { replace: true });
+        nav(
+          embedded
+            ? mode === "qr"
+              ? "/wholesale"
+              : "/sales?id=" + resume
+            : "/pos",
+          { replace: true },
+        );
       }
     } catch (e) {
       errorToast(e);
@@ -279,6 +297,7 @@ function Sale({
     }
   }
   const ready =
+    (!embedded || !resume || !!saved.data?.sale.wholesale_id) &&
     !!total &&
     !err &&
     (!bulk || !!customer || !!resume) &&
@@ -318,7 +337,8 @@ function Sale({
                     )
                   )
                     return;
-                  if (resume) nav("/pos", { replace: true });
+                  if (resume)
+                    nav(embedded ? "/wholesale" : "/pos", { replace: true });
                   close();
                 }}
               >
@@ -338,7 +358,7 @@ function Sale({
                 </option>
               ))}
             </select>
-            {can("wholesale") && (
+            {!embedded && can("wholesale") && (
               <select
                 className="compact"
                 aria-label="ประเภทการขาย"

@@ -1,6 +1,7 @@
 import {
   useEffect,
   useState,
+  useRef,
   Component,
   ReactNode,
   lazy,
@@ -9,6 +10,7 @@ import {
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
+  MemoryRouter,
   Routes,
   Route,
   NavLink,
@@ -53,6 +55,8 @@ import {
 } from "lucide-react";
 import {
   cache,
+  embedded,
+  host,
   branch,
   change,
   clear,
@@ -68,6 +72,7 @@ import {
   errorToast,
 } from "./api";
 import { Button, Modal } from "./components/ui";
+import { modules } from "./navigation";
 import "@fontsource/noto-sans-thai/400.css";
 import "@fontsource/noto-sans-thai/500.css";
 import "@fontsource/noto-sans-thai/600.css";
@@ -79,20 +84,15 @@ import "./style.css";
 const Dashboard = lazy(() => import("./dashboard"));
 const Pos = lazy(() => import("./pos"));
 const Work = lazy(() => import("./work"));
-const links = [
-  ["", "ภาพรวม", LayoutDashboard, "read"],
-  ["pos", "ขายหน้าร้าน", ShoppingCart, "pos"],
-  ["sales", "ประวัติการขาย", History, "pos"],
-  ["products", "สินค้าและยา", Package, "read"],
-  ["inventory", "คลังสินค้า", Boxes, "inventory"],
-  ["purchases", "จัดซื้อ", Truck, "purchase"],
-  ["wholesale", "ขายส่ง", ShoppingBag, "wholesale"],
-  ["customers", "ลูกค้า", Users, "customers"],
-  ["finance", "การเงิน", ChartNoAxesCombined, "finance"],
-  ["reports", "รายงาน", ChartNoAxesCombined, "report"],
-  ["admin", "พนักงานและสิทธิ์", ShieldCheck, "admin"],
-  ["settings", "ตั้งค่าระบบ", Settings2, "admin"],
-] as const;
+const icons = {
+  "": LayoutDashboard, pos: ShoppingCart, sales: History, products: Package,
+  inventory: Boxes, purchases: Truck, wholesale: ShoppingBag, customers: Users,
+  finance: ChartNoAxesCombined, reports: ChartNoAxesCombined, admin: ShieldCheck,
+  settings: Settings2,
+};
+const links = modules.map(({ path, label, scope }) =>
+  [path, label, icons[path], scope] as const,
+);
 function Logo() {
   return (
     <div className="logo">
@@ -234,6 +234,7 @@ function Shell({ me, select }: { me: Row; select: (x: string) => void }) {
           <nav>
             {links.map(
               ([path, title, Icon, scope], i) =>
+                (!embedded || path !== "pos") &&
                 can(scope) && (
                   <div key={path}>
                     {[0, 3, 8].includes(i) && (
@@ -309,7 +310,7 @@ function Shell({ me, select }: { me: Row; select: (x: string) => void }) {
               aria-label="เปลี่ยนธีม"
               onClick={() => {
                 document.documentElement.classList.toggle("dark");
-                localStorage.theme = night ? "light" : "dark";
+                if (!embedded) localStorage.theme = night ? "light" : "dark";
                 dark(!night);
               }}
             >
@@ -334,25 +335,30 @@ function Shell({ me, select }: { me: Row; select: (x: string) => void }) {
           <main>
             <Suspense fallback={<Loading />}>
               <Routes>
-                {links.map(([path, , , scope]) => (
-                  <Route
-                    path={"/" + path}
-                    key={path}
-                    element={
-                      !can(scope) ? (
-                        <div className="center">
-                          คุณไม่มีสิทธิ์เข้าถึงหน้านี้ <Link to="/">กลับหน้าหลัก</Link>
-                        </div>
-                      ) : !path ? (
-                        <Dashboard />
-                      ) : path === "pos" ? (
-                        <Pos />
-                      ) : (
-                        <Work key={path + loc.search} page={path} />
-                      )
-                    }
-                  />
-                ))}
+                {embedded && can("wholesale") && can("pos") && (
+                  <Route path="/order" element={<Pos key={loc.search} />} />
+                )}
+                {links
+                  .filter(([path]) => !embedded || path !== "pos")
+                  .map(([path, , , scope]) => (
+                    <Route
+                      path={"/" + path}
+                      key={path}
+                      element={
+                        !can(scope) ? (
+                          <div className="center">
+                            คุณไม่มีสิทธิ์เข้าถึงหน้านี้ <Link to="/">กลับหน้าหลัก</Link>
+                          </div>
+                        ) : !path ? (
+                          <Dashboard />
+                        ) : path === "pos" ? (
+                          <Pos />
+                        ) : (
+                          <Work key={path + loc.search} page={path} />
+                        )
+                      }
+                    />
+                  ))}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
@@ -509,15 +515,42 @@ class Boundary extends Component<{ children: ReactNode }> {
 }
 document.documentElement.classList.toggle(
   "dark",
-  localStorage.theme === "dark",
+  !embedded && localStorage.theme === "dark",
 );
+function Management() {
+  const [profile, set] = useState<Row>();
+  const [failure, fail] = useState("");
+  const navigate = useNavigate();
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    host("profile")
+      .then(({ me, selected, initial }) => {
+        change(selected);
+        if (typeof initial === "string") navigate("/" + initial, { replace: true });
+        set(me);
+      })
+      .catch((e) => fail(message(e)));
+  }, [navigate]);
+  if (failure) return <p role="alert">{failure}</p>;
+  return profile ? (
+    <Shell
+      me={profile}
+      select={(selected) => void host("branch", { selected }).catch(errorToast)}
+    />
+  ) : (
+    <Loading />
+  );
+}
+const Router = embedded ? MemoryRouter : BrowserRouter;
 createRoot(document.getElementById("root")!).render(
   <Boundary>
     <QueryClientProvider client={cache}>
-      <BrowserRouter>
-        <Session />
+      <Router>
+        {embedded ? <Management /> : <Session />}
         <Toaster richColors />
-      </BrowserRouter>
+      </Router>
     </QueryClientProvider>
   </Boundary>,
 );

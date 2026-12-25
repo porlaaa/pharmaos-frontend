@@ -1,3 +1,4 @@
+import { embedded } from "./api";
 import { Link } from "react-router-dom";
 import { useState } from "react";
 import {
@@ -93,7 +94,7 @@ export default function Dashboard() {
             })}
           </p>
         </div>
-        {can("pos") && (
+        {!embedded && can("pos") && (
           <Link className="btn primary" to="/pos">
             <ShoppingCart /> เปิดหน้าขาย
           </Link>
@@ -207,24 +208,32 @@ export default function Dashboard() {
                   "purchases",
                 ],
               ] as const
-            ).map(([name, n, I, c, to]) => (
-              <Link className="row" key={name} to={"/" + to}>
-                <span className={"tile " + c}>
-                  <I />
-                </span>
-                <span className="grow">{name}</span>
-                <b>{n ?? "—"}</b>
-                <ArrowUpRight />
-              </Link>
-            ))}
+            )
+              .filter(
+                (item) =>
+                  !embedded ||
+                  can(item[4] === "purchases" ? "purchase" : "inventory"),
+              )
+              .map(([name, n, I, c, to]) => (
+                <Link className="row" key={name} to={"/" + to}>
+                  <span className={"tile " + c}>
+                    <I />
+                  </span>
+                  <span className="grow">{name}</span>
+                  <b>{n ?? "—"}</b>
+                  <ArrowUpRight />
+                </Link>
+              ))}
           </div>
         </section>
         <section className="panel">
           <div className="between">
             <h2>รายการขายล่าสุด</h2>
-            <Link className="more" to="/sales">
-              ดูทั้งหมด <ArrowRight />
-            </Link>
+            {can("pos") && (
+              <Link className="more" to="/sales">
+                ดูทั้งหมด <ArrowRight />
+              </Link>
+            )}
           </div>
           {sales.data?.length ? (
             sales.data.slice(0, 5).map((s) => (

@@ -1,3 +1,4 @@
+import { embedded, host, errorToast as hostError } from "./api";
 import { Scanner } from "./scanner";
 import { pageParams } from "./utils";
 import { createPortal } from "react-dom";
@@ -124,7 +125,11 @@ function Table({
           {rows.map((r, i) => (
             <tr key={i}>
               {cols.map((k) => (
-                <td key={k} title={String(r[k] ?? "")}>
+                <td
+                  data-label={embedded ? labels[k] || k : undefined}
+                  key={k}
+                  title={String(r[k] ?? "")}
+                >
                   <span className={k === "status" ? "badge " + r[k] : ""}>
                     {refs[r[k]] || display(k, r[k])}
                   </span>
@@ -441,11 +446,16 @@ function Details({
               คืนรายการที่เลือก
             </Button>
           )}
-          {row.status === "suspended" && !d.sale.qr_pending && (
-            <Link className="btn primary" to={"/pos?resume=" + row.id}>
-              เปิดบิลพัก
-            </Link>
-          )}
+          {row.status === "suspended" &&
+            !d.sale.qr_pending &&
+            (!embedded || (d.sale.wholesale_id && can("wholesale"))) && (
+              <Link
+                className="btn primary"
+                to={(embedded ? "/order?resume=" : "/pos?resume=") + row.id}
+              >
+                เปิดบิลพัก
+              </Link>
+            )}
         </>
       )}
     </Modal>
@@ -466,6 +476,8 @@ function csv(rows: Row[], name: string) {
         .join(","),
     )
     .join("\r\n");
+  if (embedded)
+    return void host("csv", { name, text: "\uFEFF" + text }).catch(hostError);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
     new Blob(["\uFEFF" + text], { type: "text/csv" }),
@@ -716,7 +728,8 @@ export default function Work({ page }: { page: string }) {
           btn("ตั้งรหัสผ่านใหม่", "admin/reset-password", "password")}
         {path === "admin/users" &&
           !r.archived_at &&
-          btn("ระงับบัญชี", "admin/disable")}
+          r.id !== me.user &&
+          btn("ระงับบัญชี", "admin/disable", undefined, { user_id: r.id })}
         {path === "reports/aging" &&
           can("pos") &&
           can("wholesale") &&
@@ -807,8 +820,11 @@ export default function Work({ page }: { page: string }) {
               <Download /> CSV
             </Button>
           )}
-          {page === "wholesale" && (
-            <Link className="btn primary" to="/pos?bulk=1">
+          {page === "wholesale" && (!embedded || can("pos")) && (
+            <Link
+              className="btn primary"
+              to={embedded ? "/order" : "/pos?bulk=1"}
+            >
               เปิดขายส่ง
             </Link>
           )}

@@ -33,10 +33,11 @@ export const org =
 let token = "",
   pending: Promise<void> | undefined,
   epoch = 0;
-export let branch = sessionStorage.branch || "";
+export const embedded = import.meta.env.MODE === "mobile";
+export let branch = embedded ? "" : sessionStorage.branch || "";
 export function change(id: string) {
   branch = id;
-  sessionStorage.branch = id;
+  if (!embedded) sessionStorage.branch = id;
   cache.clear();
 }
 function accept(data: Row) {
@@ -51,6 +52,7 @@ export async function login(input: Row) {
 export function clear() {
   epoch++;
   token = "";
+  if (embedded) return void host("exit");
   sessionStorage.removeItem("refresh");
   sessionStorage.removeItem("branch");
   sessionStorage.removeItem("org");
@@ -133,6 +135,7 @@ export async function request(
   method = "GET",
   key: string = crypto.randomUUID(),
 ) {
+  if (embedded) return host("api", { path, data, method, key });
   const selected = branch,
     start = epoch;
   async function run() {
@@ -206,3 +209,81 @@ export const shortDate = (x: string) =>
   });
 export const num = (x: unknown) =>
   Number(x).toLocaleString("th-TH", { maximumFractionDigits: 6 });
+
+// Only the Expo host owns credentials. Responses are matched to this page instance.
+const outstanding = new Map<string, (reply: Row) => void>();
+export function host(action: string, payload: Row = {}): Promise<any> {
+  const id = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      outstanding.delete(id);
+      reject(Error("ยังไม่ได้รับผล กรุณาตรวจสอบก่อนทำซ้ำ"));
+    }, 120000);
+    outstanding.set(id, ({ error, value, status }) => {
+      clearTimeout(timer);
+      if (error)
+        reject(
+          status
+            ? { isAxiosError: true, response: { status, data: error } }
+            : Error(error),
+        );
+      else resolve(value);
+    });
+    const body = JSON.stringify({ id, action, ...payload });
+    if ("ReactNativeWebView" in window)
+      (
+        window.ReactNativeWebView as { postMessage: (s: string) => void }
+      ).postMessage(body);
+    else window.parent.postMessage(body, "*");
+  });
+}
+if (embedded) {
+  if (!crypto.randomUUID)
+    Object.defineProperty(crypto, "randomUUID", {
+      value: () => {
+        const b = crypto.getRandomValues(new Uint8Array(16));
+        b[6] = (b[6] & 15) | 64;
+        b[8] = (b[8] & 63) | 128;
+        return Array.from(
+          b,
+          (v, i) =>
+            ([4, 6, 8, 10].includes(i) ? "-" : "") +
+            v.toString(16).padStart(2, "0"),
+        ).join("");
+      },
+    });
+  window.addEventListener("message", (event) => {
+    if (window.parent !== window && event.source !== window.parent) return;
+    const reply = event.data;
+    if (!outstanding.has(reply?.id)) return;
+    outstanding.get(reply.id)!(reply);
+    outstanding.delete(reply.id);
+  });
+  window.print = () => {
+    const source =
+      document.querySelector<HTMLElement>(".modal") ??
+      document.querySelector<HTMLElement>("section.khay-print");
+    if (!source) return;
+    const copy = source.cloneNode(true) as HTMLElement;
+    const canvases = source.querySelectorAll("canvas");
+    copy.querySelectorAll("canvas").forEach((canvas, index) => {
+      const image = document.createElement("img");
+      image.src = canvases[index].toDataURL();
+      image.style.maxWidth = "100%";
+      canvas.replaceWith(image);
+    });
+    copy
+      .querySelectorAll("script,input,textarea,select")
+      .forEach((el) => el.remove());
+    void host("print", {
+      html:
+        '<meta charset="utf-8"><style>' +
+        Array.from(
+          document.querySelectorAll("style"),
+          (s) => s.textContent,
+        ).join("\n") +
+        "</style>" +
+        copy.outerHTML,
+    }).catch(errorToast);
+  };
+}
