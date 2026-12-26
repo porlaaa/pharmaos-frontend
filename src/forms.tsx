@@ -28,6 +28,7 @@ function Select({
   const { me, can } = useApp();
   const path = field === "unit_id" ? "workspace/units" : sources[field];
   const [q, search] = useState("");
+  const [scanned, setScanned] = useState<{ id: string; name: string }>();
   const searchable =
     !!path &&
     ![
@@ -39,7 +40,13 @@ function Select({
   const data = useData(
     path,
     searchable
-      ? { limit: path === "products" ? 100 : 500, q: q.trim() || undefined }
+      ? {
+          limit: path === "products" ? 100 : 500,
+          q:
+            field === "batch_id" && scanned
+              ? scanned.id
+              : q.trim() || undefined,
+        }
       : undefined,
     field !== "branch_id" || can("admin"),
   );
@@ -50,8 +57,45 @@ function Select({
   );
   const options =
     field === "branch_id" && !can("admin") ? me.branches : data.data;
+  const filtered =
+    field === "batch_id" && scanned
+      ? options?.filter(
+          (r: Row) =>
+            r.product_id === scanned.id &&
+            (!q.trim() ||
+              String(r.lot).toLowerCase().includes(q.trim().toLowerCase())),
+        )
+      : options;
   return (
     <>
+      {["batch_id", "product_id"].includes(field) && (
+        <Scanner
+          label="สแกนบาร์โค้ดสินค้า"
+          onCode={async (barcode) => {
+            const product = await request("products/barcode", { barcode });
+            if (field === "product_id") {
+              search(product.sku);
+              set(product.id);
+            } else {
+              setScanned({ id: product.id, name: product.name });
+              search("");
+              set("");
+            }
+          }}
+        />
+      )}
+      {scanned && (
+        <>
+          <small>{scanned.name} · เลือก LOT ที่ตรงกับสินค้าจริง</small>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setScanned(undefined)}
+          >
+            ล้างตัวกรองบาร์โค้ด
+          </Button>
+        </>
+      )}
       {searchable && (
         <input
           placeholder={
@@ -70,7 +114,7 @@ function Select({
         required={required}
       >
         <option value="">เลือก{labels[field]}</option>
-        {options?.map((r: Row) => {
+        {filtered?.map((r: Row) => {
           const product = products.data?.find((x) => x.id === r.product_id);
           return (
             <option key={r.id || r.branch_id} value={r.id || r.branch_id}>
@@ -270,7 +314,9 @@ export function Action({ job, close }: { job: Job; close: () => void }) {
         job.method,
         // Validation and import are different idempotent operations. A shared
         // key conflicts with the server's method/path/body fingerprint.
-        importing ? key.current + (result?.valid ? "-import" : "-validate") : key.current,
+        importing
+          ? key.current + (result?.valid ? "-import" : "-validate")
+          : key.current,
       );
       if (importing && !result?.valid) {
         show(response);

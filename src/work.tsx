@@ -281,6 +281,19 @@ function Details({
           {d.units.some((u: Row) => u.barcode) && (
             <Button onClick={() => window.print()}>พิมพ์ฉลาก</Button>
           )}
+          {d.attributes?.length > 0 && <Table rows={d.attributes} />}
+          {d.images
+            ?.filter((i: Row) =>
+              /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i.uri),
+            )
+            .map((i: Row) => (
+              <img
+                key={i.id}
+                src={i.uri}
+                alt={i.side || "Product"}
+                style={{ maxWidth: 240, maxHeight: 240, objectFit: "contain" }}
+              />
+            ))}
           <Table rows={d.medicine} />
         </>
       )}

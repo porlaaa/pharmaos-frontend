@@ -4,7 +4,7 @@ import { ScanBarcode } from "lucide-react";
 import { Button, Modal } from "./components/ui";
 import { message } from "./api";
 const reader = async () =>
-  new (await import("@zxing/browser")).BrowserMultiFormatOneDReader();
+  new (await import("@zxing/browser")).BrowserMultiFormatReader();
 type Props = {
   onCode: (code: string) => void | Promise<void>;
   label?: string;
@@ -109,7 +109,7 @@ function Capture({ onCode, close }: Props & { close: () => void }) {
         timer = window.setInterval(() => {
           if (ended || !el.videoWidth) return;
           canvas.width = el.videoWidth;
-          canvas.height = Math.floor(el.videoHeight * 0.55);
+          canvas.height = el.videoHeight;
           ctx.drawImage(
             el,
             0,
@@ -198,6 +198,7 @@ function Capture({ onCode, close }: Props & { close: () => void }) {
         aria-label="รหัสบาร์โค้ด"
         placeholder="หรือกรอกรหัสสินค้า"
         maxLength={160}
+        autoFocus
         value={code}
         disabled={busy}
         onChange={(e) => {
