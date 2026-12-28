@@ -1,5 +1,6 @@
 import { embedded, host, errorToast as hostError } from "./api";
 import { Scanner } from "./scanner";
+import { BatchReceiving } from "./BatchReceiving";
 import { pageParams } from "./utils";
 import { createPortal } from "react-dom";
 import { useState, useEffect, useRef } from "react";
@@ -15,7 +16,7 @@ import {
   Store,
 } from "lucide-react";
 import { Button, Modal } from "./components/ui";
-import { Action, Job } from "./forms";
+import { Action, Job, BarcodeRegistration } from "./forms";
 import { tabs, labels, pages, status } from "./registry";
 import {
   request,
@@ -228,6 +229,9 @@ function Details({
 }) {
   const { can } = useApp();
   const [ids, set] = useState<string[]>([]);
+  const [bulk, showBulk] = useState(false);
+  const [unknownBarcode, setUnknownBarcode] = useState<string>();
+  const [receiptNotice, setReceiptNotice] = useState("");
   const sale = path === "pos/sales";
   const url =
     path === "transfers"
@@ -238,9 +242,11 @@ function Details({
           ? "products/detail"
           : path === "purchases"
             ? "purchases/lines"
-            : path === "batches"
-              ? "inventory/trace"
-              : "";
+            : path === "purchases/receipt-documents"
+              ? "purchases/receipt-document"
+              : path === "batches"
+                ? "inventory/trace"
+                : "";
   const q = useData<any>(url, {
     [sale
       ? "sale_id"
@@ -252,6 +258,7 @@ function Details({
   });
   const d = q.data;
   return (
+    <>
     <Modal title="รายละเอียดรายการ" close={close}>
       <dl>
         {Object.entries(row)
@@ -264,6 +271,16 @@ function Details({
           ))}
       </dl>
       {q.error && <p>{message(q.error)}</p>}
+      {path === "purchases/receipt-documents" && d && (
+        <>
+          <h3>รายการตรวจรับจริงตาม LOT</h3>
+          <Table rows={d.items} />
+          <small>เอกสารตรวจรับภายใน ไม่ใช่แบบบัญชียาหรือใบกำกับภาษีราชการ</small>
+          <Button onClick={() => window.print()}>
+            <Printer /> พิมพ์รายการตรวจรับ
+          </Button>
+        </>
+      )}
       {path === "products" && d && (
         <>
           <h3>หน่วยและบาร์โค้ด</h3>
@@ -345,11 +362,29 @@ function Details({
           <Table rows={d} />
         </>
       )}
-      {path === "purchases" && row.status === "posted" && d && (
+      {path === "purchases" &&
+        row.status === "posted" &&
+        d &&
+        can("purchase") && (
+          <>
+            <Button variant="outline" onClick={() => showBulk((v) => !v)}>
+              {bulk ? "ปิดรายการรับแบบชุด" : "รับสินค้ายกลัง / ลังรวมตามใบส่งสินค้า"}
+            </Button>
+            {bulk && <BatchReceiving purchase={row} lines={d} close={close} />}
+          </>
+        )}
+      {receiptNotice && <p role="status">{receiptNotice}</p>}
+      {path === "purchases" && row.status === "posted" && d && can("purchase") && (
         <Scanner
           label="สแกนรับสินค้าตามใบสั่งซื้อ"
           onCode={async (barcode) => {
-            const u = await request("products/barcode", { barcode });
+            const found = await request("products/scan", { barcode });
+            if (!found.found) {
+              if (!can("catalog")) throw Error("ไม่พบบาร์โค้ด กรุณาติดต่อผู้มีสิทธิ์จัดการสินค้า");
+              setUnknownBarcode(barcode);
+              return;
+            }
+            const u = found.product;
             const matches = d.filter(
               (x: Row) => x.product_id === u.id && Number(x.remaining) > 0,
             );
@@ -472,6 +507,10 @@ function Details({
         </>
       )}
     </Modal>
+    {unknownBarcode && <BarcodeRegistration barcode={unknownBarcode}
+      close={() => setUnknownBarcode(undefined)}
+      onSaved={(product) => setReceiptNotice(d?.some((l:Row)=>l.product_id===product.id)?"เชื่อมรหัสแล้ว สแกนอีกครั้งเพื่อรับสินค้าตามรายการเดิม":"ลงทะเบียนแล้ว โปรดจัดทำใบสั่งซื้อที่ได้รับอนุมัติสำหรับสินค้านี้ก่อนรับ")} />}
+    </>
   );
 }
 function csv(rows: Row[], name: string) {
@@ -509,8 +548,14 @@ export default function Work({ page }: { page: string }) {
         can("central")),
   );
   const [index, set] = useState(0),
-    [job, run] = useState<Job>(),
+    [job, run] = useState<Job | undefined>(() => {
+      const first = available[0];
+      return params.get("new") === "1" && first?.[3] && (!first[4] || can(first[4]))
+        ? { title: "เพิ่ม" + first[0], path: first[5] || first[1], fields: first[3] }
+        : undefined;
+    }),
     [detail, view] = useState<Row>(),
+    [newBarcode,setNewBarcode]=useState<string>(),
     [bill, print] = useState(params.get("id") || "");
   const [title, path, , fields, permission, create] = available[index];
   const [scanned, match] = useState<{ id: string; name: string }>();
@@ -797,12 +842,7 @@ export default function Work({ page }: { page: string }) {
                   return;
                 }
                 if (!can("catalog")) throw Error("ไม่พบบาร์โค้ดในทะเบียน");
-                open({
-                  title: "เพิ่มสินค้า",
-                  path: "products",
-                  fields,
-                  initial: { barcode },
-                });
+                setNewBarcode(barcode);
               }}
             />
           )}
@@ -1060,6 +1100,13 @@ export default function Work({ page }: { page: string }) {
           <p className="center">กำลังโหลด…</p>
         ) : data.isError ? (
           <p role="alert">{message(data.error)}</p>
+        ) : !rows.length && !query && fields && (!permission || can(permission)) ? (
+          <div className="center empty-start">
+            <p>ยังไม่มีรายการ</p>
+            <Button type="button" variant="outline" onClick={() => open({ title: "เพิ่ม" + title, path: create || path, fields })}>
+              <Plus /> เริ่มสร้างรายการแรก
+            </Button>
+          </div>
         ) : (
           <Table
             refs={refs}
@@ -1088,6 +1135,7 @@ export default function Work({ page }: { page: string }) {
         )}
       </section>
       {job && <Action job={job} close={() => run(undefined)} />}
+      {newBarcode&&<BarcodeRegistration barcode={newBarcode} close={()=>setNewBarcode(undefined)} onSaved={()=>{}}/>}
       {detail && (
         <Details
           path={path}

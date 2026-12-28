@@ -72,7 +72,7 @@ import {
   errorToast,
 } from "./api";
 import { Button, Modal } from "./components/ui";
-import { modules } from "./navigation";
+import { modules, visibleWorkspaces, workspaceGroups, type WorkspaceId } from "./navigation";
 import "@fontsource/noto-sans-thai/400.css";
 import "@fontsource/noto-sans-thai/500.css";
 import "@fontsource/noto-sans-thai/600.css";
@@ -191,7 +191,7 @@ function Login({ done }: { done: () => Promise<void> }) {
     </div>
   );
 }
-function Shell({ me, select }: { me: Row; select: (x: string) => void }) {
+function Shell({ me, select, initialWorkspace }: { me: Row; select: (x: string) => void; initialWorkspace?: WorkspaceId }) {
   const [collapsed, set] = useState(false),
     [mobile, menu] = useState(false),
     [box, show] = useState(""),
@@ -207,6 +207,23 @@ function Shell({ me, select }: { me: Row; select: (x: string) => void }) {
     (alerts.data?.expiry.length || 0) + (alerts.data?.low.length || 0);
   const nav = useNavigate(),
     loc = useLocation();
+  const spaces = visibleWorkspaces(me.permissions);
+  const [preferred, chooseWorkspace] = useState<WorkspaceId>(() =>
+    initialWorkspace ??
+    (!embedded ? spaces.find(w => w.id === sessionStorage.getItem("pharmaWorkspace"))?.id : undefined) ??
+    (!can("pos") && spaces.some(w => w.id === "central") ? "central" : "pharmacy"),
+  );
+  const route = loc.pathname.slice(1) === "order" ? "wholesale" : loc.pathname.slice(1);
+  const contains = (w: (typeof spaces)[number]) => (w.paths as readonly string[]).includes(route);
+  const current = spaces.find(w => w.id === preferred && contains(w)) ??
+    spaces.find(contains) ?? spaces.find(w => w.id === preferred) ?? spaces[0];
+  const visibleGroups = current ? workspaceGroups(current.id, me.permissions, embedded) : [];
+  useEffect(() => {
+    if (current) {
+      chooseWorkspace(current.id);
+      if (!embedded) sessionStorage.setItem("pharmaWorkspace", current.id);
+    }
+  }, [current]);
   useEffect(() => {
     menu(false);
     show("");
@@ -231,28 +248,33 @@ function Shell({ me, select }: { me: Row; select: (x: string) => void }) {
         {mobile && <div className="backdrop" onClick={() => menu(false)} />}
         <aside>
           <Logo />
+          {current && (
+            <label className="workspace-picker">
+              <small>พื้นที่ทำงาน</small>
+              <select aria-label="พื้นที่ทำงาน" value={current.id} onChange={e => {
+                const next = spaces.find(w => w.id === e.target.value);
+                if (!next) return;
+                chooseWorkspace(next.id);
+                if (!contains(next)) nav("/");
+              }}>
+                {spaces.map(w => <option key={w.id} value={w.id}>{w.label}</option>)}
+              </select>
+              <small className="workspace-org">{info.data.organization?.name} · {me.branches.find((b: Row) => b.branch_id === branch)?.name}</small>
+            </label>
+          )}
           <nav>
-            {links.map(
-              ([path, title, Icon, scope], i) =>
-                (!embedded || path !== "pos") &&
-                can(scope) && (
-                  <div key={path}>
-                    {[0, 3, 8].includes(i) && (
-                      <small>
-                        {i === 0
-                          ? "ทั่วไป"
-                          : i === 3
-                            ? "จัดการร้านค้า"
-                            : "บริหารจัดการ"}
-                      </small>
-                    )}
-                    <NavLink to={"/" + path} end title={title}>
+            {visibleGroups.map(group => (
+              <div key={group.label}>
+                <small>{group.label}</small>
+                {group.modules.map(({path, label: title}) => {
+                  const Icon = icons[path];
+                  return <NavLink key={path} to={"/" + path} end title={title}>
                       <Icon />
                       <span>{title}</span>
-                    </NavLink>
-                  </div>
-                ),
-            )}
+                    </NavLink>;
+                })}
+              </div>
+            ))}
           </nav>
           <button className="user" onClick={() => show("บัญชีผู้ใช้")}>
             <b>{employee.slice(0, 1)}</b>
@@ -350,7 +372,7 @@ function Shell({ me, select }: { me: Row; select: (x: string) => void }) {
                             คุณไม่มีสิทธิ์เข้าถึงหน้านี้ <Link to="/">กลับหน้าหลัก</Link>
                           </div>
                         ) : !path ? (
-                          <Dashboard />
+                          <Dashboard workspace={current?.id ?? "pharmacy"} />
                         ) : path === "pos" ? (
                           <Pos />
                         ) : (
@@ -519,6 +541,7 @@ document.documentElement.classList.toggle(
 );
 function Management() {
   const [profile, set] = useState<Row>();
+  const [initialWorkspace, setWorkspace] = useState<WorkspaceId>();
   const [failure, fail] = useState("");
   const navigate = useNavigate();
   const started = useRef(false);
@@ -526,8 +549,9 @@ function Management() {
     if (started.current) return;
     started.current = true;
     host("profile")
-      .then(({ me, selected, initial }) => {
+      .then(({ me, selected, initial, workspace }) => {
         change(selected);
+        if (visibleWorkspaces(me.permissions).some(w => w.id === workspace)) setWorkspace(workspace);
         if (typeof initial === "string") navigate("/" + initial, { replace: true });
         set(me);
       })
@@ -537,6 +561,7 @@ function Management() {
   return profile ? (
     <Shell
       me={profile}
+      initialWorkspace={initialWorkspace}
       select={(selected) => void host("branch", { selected }).catch(errorToast)}
     />
   ) : (

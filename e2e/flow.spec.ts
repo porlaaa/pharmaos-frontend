@@ -87,6 +87,7 @@ test("local pharmacy browser workflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await camera("8851234567898");
   await button("สแกนค้นหา / เพิ่มสินค้า").click();
+  await page.getByRole("dialog",{name:"ไม่พบบาร์โค้ดในทะเบียน"}).getByRole("button",{name:"สินค้าใหม่",exact:true}).click({timeout:15000});
   await expect(page.getByLabel("บาร์โค้ด", { exact: true })).toHaveValue(
     "8851234567898",
     { timeout: 15000 },
@@ -94,6 +95,7 @@ test("local pharmacy browser workflow", async ({ page }) => {
   await button("ยกเลิก").click();
   await camera("000WEB01");
   await button("สแกนค้นหา / เพิ่มสินค้า").click();
+  await page.getByRole("dialog",{name:"ไม่พบบาร์โค้ดในทะเบียน"}).getByRole("button",{name:"สินค้าใหม่",exact:true}).click({timeout:15000});
   await expect(page.getByLabel("บาร์โค้ด", { exact: true })).toHaveValue(
     "000WEB01",
     { timeout: 15000 },
@@ -249,6 +251,25 @@ test("local pharmacy browser workflow", async ({ page }) => {
   await modal.getByLabel("จำนวน").fill("2");
   await button("ยืนยัน").click();
   await expect(modal).toHaveCount(0);
+  // New batch receipt: paste a supplier sheet, verify one draft per LOT,
+  // confirm physical count, and reopen the posted source-document record.
+  await button("รายละเอียด").click();
+  await button("รับสินค้ายกลัง / ลังรวมตามใบส่งสินค้า").click();
+  await modal.getByText("นำเข้ารายการจาก Excel / ตารางใบส่งสินค้า").click();
+  await modal.getByLabel("รายการจาก Excel").fill("000WEB01\t2\tBROWSER-BATCH-A\t2080-01-01\n000WEB01\t3\tBROWSER-BATCH-B\t2080-01-01");
+  await button("จับคู่กับใบสั่งซื้อ (แทนที่รายการร่าง)").click();
+  await expect(modal.getByLabel("LOT", { exact: true }).nth(1)).toHaveValue("BROWSER-BATCH-B");
+  await modal.getByLabel("เลขที่ใบส่งสินค้าจากผู้จำหน่าย").fill("DN-BROWSER-TEST");
+  await modal.getByLabel("ตรวจนับสินค้าและตรวจสอบใบส่งสินค้า LOT และวันหมดอายุแล้ว").check();
+  await button("ยืนยันรับสินค้าทั้งชุด").click();
+  await expect(modal).toHaveCount(0);
+  await button("เอกสารตรวจรับสินค้า").click();
+  await expect(text("DN-BROWSER-TEST")).toBeVisible();
+  await button("รายละเอียด").click();
+  await expect(text("BROWSER-BATCH-A")).toBeVisible();
+  await expect(text("BROWSER-BATCH-B")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(modal).toHaveCount(0);
   await go("รายงาน");
   await button("ขย.9").click();
   await page.getByLabel("สถานที่ซื้อ").selectOption("central");
@@ -281,6 +302,7 @@ test("local pharmacy browser workflow", async ({ page }) => {
   await button("ยืนยัน").click();
   await expect(modal).toHaveCount(0);
   await expect(button("รับโอน")).toHaveCount(0);
+  await page.getByLabel("พื้นที่ทำงาน").selectOption("central");
   await go("ขายส่ง");
   await text("เปิดขายส่ง").click();
   await page.getByLabel("ลูกค้า", { exact: true }).selectOption({ index: 1 });

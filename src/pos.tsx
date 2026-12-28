@@ -32,7 +32,7 @@ import {
   errorToast,
 } from "./api";
 import { Receipt } from "./work";
-import { changeDue } from "./utils";
+import { changeDue, chooseSaleUnit, hasSaleStock } from "./utils";
 export default function Pos() {
   return embedded ? (
     <>
@@ -137,6 +137,7 @@ function Sale({
     "pos/catalog",
     { warehouse_id: warehouse, q },
     !!warehouse,
+    active ? 15000 : undefined,
   );
   const customers = useData("pos/buyers"),
     sessions = useData<Shift[]>("cash/sessions");
@@ -188,7 +189,7 @@ function Sale({
     if (resume || lock.current) return;
     if (!unit.prices?.[bulk ? "Wholesale" : "Retail"])
       return toast.error("ยังไม่ตั้งราคาหน่วยนี้");
-    if (+unit.available <= 0) return toast.error("ไม่มีสินค้าพร้อมขาย");
+    if (!hasSaleStock(unit)) return toast.error("สต็อกไม่พอสำหรับหน่วยนี้");
     set((prev) =>
       prev.some((x) => x.unit_id === unit.unit_id)
         ? prev.map((x) =>
@@ -428,13 +429,14 @@ function Sale({
                       : null}
               <div className="gridcards">
                 {grouped.map((options) => {
-                  const r = options[0];
+                  const r = chooseSaleUnit(options, bulk)!;
+                  const price = r.prices?.[bulk ? "Wholesale" : "Retail"];
                   const Icon = r.medicine ? Pill : Package;
                   return (
                     <button
                       key={r.id}
                       className="panel item"
-                      disabled={!+r.available}
+                      disabled={!hasSaleStock(r)}
                       onClick={() => add(r, options)}
                     >
                       <div className="between">
@@ -446,10 +448,10 @@ function Sale({
                         <small>{r.sku}</small>
                       </div>
                       <h3>{r.name}</h3>
-                      <small>พร้อมขาย {num(r.available)} หน่วย</small>
+                      <small>คงเหลือ {num(r.available)} หน่วยฐาน · ขายเป็น {r.unit}</small>
                       <div className="between mt-3">
                         <b>
-                          ฿{money(r.prices?.[bulk ? "Wholesale" : "Retail"])}
+                          {price == null ? (bulk ? "ยังไม่ตั้งราคาส่ง" : "ยังไม่ตั้งราคาปลีก") : "฿" + money(price) + " / " + r.unit}
                         </b>
                         <Plus />
                       </div>
@@ -567,7 +569,7 @@ function Sale({
                   </div>
                   <div className="between">
                     <small>
-                      ฿{money(r.prices?.[bulk ? "Wholesale" : "Retail"])} /{" "}
+                      เริ่มต้น ฿{money(r.prices?.[bulk ? "Wholesale" : "Retail"])} /{" "}
                       {r.unit}
                     </small>
                     {can("discount") && !bulk && (
@@ -589,6 +591,10 @@ function Sale({
               )}
             </div>
           ))}
+          {!resume && quote && <div className="linebox">
+            <b>ราคาตามสต็อกที่จัดสรรจริง</b>
+            {quote.items.map((r,i)=><div className="between" key={i}><small>{cart.find(x=>x.unit_id===r.unit_id)?.name} · {num(r.quantity)} × ฿{money(r.unit_price)}</small><small>ส่วนลด ฿{money(r.discount)}</small>{r.lots?.map(l=><small key={l.batch_id}>LOT {l.lot} · {num(l.quantity)} หน่วยฐาน · {l.expires_on||"ไม่ระบุ"}</small>)}</div>)}
+          </div>}
           {err && <p role="alert">{err}</p>}
           <div className="between my-4">
             <b>ยอดสุทธิ</b>

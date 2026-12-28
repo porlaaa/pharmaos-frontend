@@ -16,6 +16,7 @@ export type Quote = {
     quantity: string;
     unit_price: string;
     discount: string;
+    lots?: {batch_id:string;lot:string;quantity:string;expires_on:string}[];
   }[];
 };
 export type Row = Record<string, any>;
@@ -96,7 +97,12 @@ export function message(e: unknown) {
         cash_reason_required: "ยอดเงินไม่ตรง กรุณาระบุเหตุผลส่วนต่าง",
         stale_count: "ยอดสต็อกเปลี่ยนแล้ว กรุณาตรวจนับใหม่",
         no_variance: "ยอดตรงกัน ไม่ต้องปรับสต็อก",
-        lot_conflict: "ตรวจสอบต้นทุน วันหมดอายุ และสถานะเรียกคืนของล็อต",
+        lot_conflict: "LOT เดิมมีวันหมดอายุไม่ตรงกัน หรือถูกเรียกคืน",
+        duplicate_supplier_document: "มีเอกสารผู้จำหน่ายเลขนี้แล้วในรายการที่คุณเข้าถึงได้ กรุณาเปิดใบเดิม",
+        document_reference_required: "กรุณาระบุเลขเอกสารและวันที่เอกสารคู่กัน",
+        duplicate_barcode: "บาร์โค้ดนี้มีในทะเบียนแล้ว กรุณาสแกนใหม่",
+        lot_exists: "LOT นี้มีแล้ว โปรดรับเข้าผ่านเอกสารจัดซื้อ",
+        mixed_price_unit_precision: "จำนวนในแต่ละชั้นราคาแบ่งหน่วยนี้ไม่ลงตัว กรุณาขายด้วยหน่วยย่อย",
         price_changed: "ราคาเปลี่ยนแล้ว กรุณาตรวจสอบตะกร้า",
         unit_precision: "จำนวนหน่วยฐานต้องมีทศนิยมไม่เกิน 6 ตำแหน่ง",
         overpayment: "ยอดชำระเกินยอดลูกหนี้",
@@ -111,6 +117,9 @@ export function message(e: unknown) {
         invalid_discount: "ส่วนลดไม่ถูกต้อง",
         qr_unconfirmed: "รอการยืนยัน QR",
         over_receipt: "เกินยอดสั่งซื้อ",
+        expired_receipt: "วันหมดอายุถึงกำหนดแล้ว ไม่สามารถรับเข้าสต็อกได้",
+        vision_not_configured: "ยังไม่ได้ตั้งค่าระบบ AI สำหรับอ่านเอกสาร",
+        vision_unavailable: "AI อ่านเอกสารไม่สำเร็จ โปรดตรวจต้นฉบับและกรอกเอง",
         suspension_expired: "บิลพักหมดอายุแล้ว",
         credit_limit: "เกินวงเงิน",
         price_missing: "ยังไม่ได้ตั้งราคา",

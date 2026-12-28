@@ -898,9 +898,33 @@ kbd {
 }
 .scanner-preview video {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   max-height: 38dvh;
   object-fit: contain;
   display: block;
+}
+.workspace-picker {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-bottom: 4px;
+}
+.workspace-picker select { width: 100%; min-width: 0; font-size: 13px; }
+.workspace-org { overflow-wrap: anywhere; }
+.mini .workspace-picker { display: none; }
+.empty-start { display: grid; justify-items: center; gap: 12px; }
+.modal { box-sizing: border-box; max-width: calc(100vw - 24px); overflow-x: hidden; }
+.modal :is(form, fieldset, label, input, select, textarea, .linebox, .fields, .actions, .scanner-preview) { min-width: 0; max-width: 100%; }
+.modal .actions .btn { white-space: normal; overflow-wrap: anywhere; }
+.modal input.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+.modal label.btn { position: relative; max-width: 100%; }
+.modal .scanner-preview { width: 100%; }
+@media (max-width: 950px) {
+  .mini.mobile .workspace-picker { display: grid; }
 }
 .scanner-preview:after {
   content: "";

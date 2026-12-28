@@ -26,7 +26,8 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { day, money, useData, useApp, Row, shortDate, num } from "./api";
-export default function Dashboard() {
+import type { WorkspaceId } from "./navigation";
+export default function Dashboard({ workspace = "pharmacy" }: { workspace?: WorkspaceId }) {
   const { info, can } = useApp();
   const [period, set] = useState(7);
   const now = day(),
@@ -94,12 +95,20 @@ export default function Dashboard() {
             })}
           </p>
         </div>
-        {!embedded && can("pos") && (
+        {!embedded && workspace === "pharmacy" && can("pos") && (
           <Link className="btn primary" to="/pos">
             <ShoppingCart /> เปิดหน้าขาย
           </Link>
         )}
       </div>
+      {workspace !== "pharmacy" && <p className="muted">ข้อมูลกิจการและสาขาที่เลือกอยู่ ไม่ใช่รายงานรวมข้ามนิติบุคคล</p>}
+      <section className="panel actions mb-5" aria-label="เริ่มต้นงาน">
+        {workspace !== "group" && can("catalog") && <Link className="btn outline-btn" to="/products?new=1"><Package /> เพิ่มสินค้า</Link>}
+        {workspace !== "group" && can("purchase") && <Link className="btn outline-btn" to="/purchases?new=1"><ClipboardList /> สร้างใบสั่งซื้อ</Link>}
+        {workspace !== "group" && can("inventory") && <Link className="btn outline-btn" to="/inventory"><Boxes /> ตรวจสต็อก</Link>}
+        {workspace === "central" && can("wholesale") && <Link className="btn outline-btn" to="/wholesale"><ArrowRight /> คำสั่งขายส่ง</Link>}
+        {workspace === "group" && can("admin") && <Link className="btn outline-btn" to="/settings"><ArrowRight /> ข้อมูลกิจการ</Link>}
+      </section>
       {errors && <p role="alert">โหลดข้อมูลบางส่วนไม่สำเร็จ</p>}
       <div className="metrics">
         {cards.map(([label, n, Icon, c], i) => (
@@ -136,7 +145,7 @@ export default function Dashboard() {
               ))}
             </select>
           </div>
-          {daily.data ? (
+          {daily.data?.length ? (
             <div style={{ height: 220 }}>
               <ResponsiveContainer>
                 <BarChart data={chart} margin={{ left: -6, right: 5, top: 8 }}>
@@ -177,7 +186,11 @@ export default function Dashboard() {
             </div>
           ) : (
             <p className="center">
-              {daily.isLoading ? "กำลังโหลด…" : "ไม่มีข้อมูลยอดขาย"}
+              {daily.isLoading
+                ? "กำลังโหลด…"
+                : daily.isError
+                  ? "โหลดข้อมูลยอดขายไม่สำเร็จ"
+                  : "ไม่มีข้อมูลยอดขาย"}
             </p>
           )}
         </section>

@@ -91,7 +91,7 @@ export const tabs: Record<string, string[][]> = {
     ["วันหมดอายุ", "reports/expiry", "inventory"],
   ],
   purchases: [
-    ["ใบสั่งซื้อ", "purchases", "purchase", "supplier_id warehouse_id items"],
+    ["ใบสั่งซื้อ", "purchases", "purchase", "supplier_id warehouse_id document_number? document_date? items"],
     [
       "ใบขอซื้อ",
       "purchases/requests",
@@ -106,6 +106,7 @@ export const tabs: Record<string, string[][]> = {
       "supplier_id unit_id cost",
     ],
     ["ประวัติรับสินค้า", "purchases/receipts", "purchase"],
+    ["เอกสารตรวจรับสินค้า", "purchases/receipt-documents", "purchase"],
   ],
   wholesale: [
     ["คำสั่งขายส่ง", "wholesale/orders", "wholesale"],
@@ -120,6 +121,12 @@ export const tabs: Record<string, string[][]> = {
   customers: [
     ["ลูกค้า", "customers", "customers", "code name group_id? credit_days?"],
     ["กลุ่มลูกค้า", "customer-groups", "customers", "name"],
+    [
+      "ประวัติข้อมูลใบอนุญาตลูกค้า (ยังไม่รับรอง)",
+      "company/customer-licenses",
+      "customers",
+      "customer_id license_number license_type valid_from valid_until evidence_ref",
+    ],
   ],
   admin: [
     ["พนักงาน", "admin/employees", "admin"],
@@ -158,6 +165,18 @@ export const tabs: Record<string, string[][]> = {
     ["ประวัติกิจกรรม", "admin/audit_logs", "admin"],
   ],
   settings: [
+    [
+      "ข้อมูลนิติบุคคล",
+      "company/profile",
+      "admin",
+      "legal_name tax_number registered_address",
+    ],
+    [
+      "ประวัติข้อมูลใบอนุญาตสาขา (ยังไม่รับรอง)",
+      "company/branch-licenses",
+      "admin",
+      "license_number license_type valid_from valid_until evidence_ref",
+    ],
     ["สาขา", "admin/branches", "admin", "code name"],
     ["ตั้งค่าแจ้งเตือน", "admin/settings", "admin", "days"],
     ["เครื่องขาย", "cash/registers", "pos", "branch_id code"],
@@ -230,6 +249,16 @@ export const tabs: Record<string, string[][]> = {
   ]),
 };
 export const labels: Record<string, string> = {
+  legal_name: "ชื่อนิติบุคคล",
+  tax_number: "เลขประจำตัวผู้เสียภาษี",
+  registered_address: "ที่อยู่จดทะเบียน",
+  license_number: "เลขที่ใบอนุญาต",
+  license_type: "ประเภทใบอนุญาตตามเอกสาร",
+  valid_from: "วันที่เริ่มมีผล",
+  valid_until: "วันที่สิ้นสุด",
+  evidence_ref: "เลขอ้างอิงหลักฐาน",
+  document_number: "เลขที่ใบส่งสินค้า",
+  document_date: "วันที่เอกสาร",
   overdue: "ค้างเกินกำหนด",
   last_sale_at: "ขายล่าสุด",
   idle_days: "วันไม่เคลื่อนไหว",

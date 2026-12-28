@@ -9,6 +9,11 @@ const server = {
 };
 export default defineConfig({
   plugins: [react(), tailwind()],
+  // All lazy routes and third-party components must share the renderer's React.
+  resolve: { dedupe: ["react", "react-dom", "react-is"] },
+  optimizeDeps: {
+    include: ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime", "recharts"],
+  },
   build: {
     rollupOptions: {
       output: {
